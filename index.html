@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rainier 2026">
+<meta name="theme-color" content="#0f1117">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Rainier 2026</title>
+<style>
+  :root {
+    --bg:       #0f1117;
+    --surface:  #1a1d27;
+    --surface2: #23273a;
+    --border:   #2e3248;
+    --blue:     #3b82f6;
+    --blue-dim: #1e3a5f;
+    --green:    #22c55e;
+    --green-dim:#14532d;
+    --amber:    #f59e0b;
+    --amber-dim:#78350f;
+    --red:      #ef4444;
+    --red-dim:  #7f1d1d;
+    --text:     #f1f5f9;
+    --muted:    #94a3b8;
+    --faint:    #475569;
+    --radius:   14px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; overflow: hidden; }
+
+  /* ── LAYOUT ── */
+  #app { display: flex; flex-direction: column; height: 100%; height: -webkit-fill-available; }
+  #screen { flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; padding-bottom: calc(80px + var(--safe-bot)); }
+  .page { display: none; padding: 0 0 16px; }
+  .page.active { display: block; }
+
+  /* ── HEADER ── */
+  .page-header {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--bg);
+    padding: calc(var(--safe-top) + 14px) 18px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .page-header h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+  .page-header p  { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+  /* ── BOTTOM NAV ── */
+  #nav {
+    display: flex; background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding-bottom: var(--safe-bot);
+    position: relative; z-index: 20;
+  }
+  .nav-btn {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    padding: 10px 4px 8px; gap: 4px;
+    background: none; border: none; color: var(--faint);
+    font-size: 10px; font-weight: 500; letter-spacing: 0.3px;
+    cursor: pointer; transition: color 0.15s;
+  }
+  .nav-btn.active { color: var(--blue); }
+  .nav-btn svg { width: 22px; height: 22px; }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); margin: 12px 16px 0;
+    padding: 16px; overflow: hidden;
+  }
+  .card-title { font-size: 11px; font-weight: 600; letter-spacing: 0.8px; color: var(--muted); text-transform: uppercase; margin-bottom: 10px; }
+
+  /* ── PHASE BADGE ── */
+  .phase-badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 20px; }
+  .phase-1 { background: var(--blue-dim); color: #93c5fd; }
+  .phase-2 { background: var(--green-dim); color: #86efac; }
+  .phase-3 { background: var(--amber-dim); color: #fcd34d; }
+  .phase-4 { background: var(--red-dim);   color: #fca5a5; }
+
+  /* ── TODAY PAGE ── */
+  .today-hero {
+    background: linear-gradient(135deg, #1e3a5f 0%, #1a1d27 100%);
+    border: 1px solid var(--blue-dim);
+    border-radius: var(--radius); margin: 12px 16px 0; padding: 20px;
+  }
+  .today-date { font-size: 13px; color: #93c5fd; font-weight: 500; margin-bottom: 6px; }
+  .today-workout-name { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+  .today-sub { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .today-meta { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .meta-chip { background: rgba(59,130,246,0.15); border: 1px solid rgba(59,130,246,0.3); border-radius: 20px; padding: 4px 10px; font-size: 12px; color: #93c5fd; }
+
+  .log-btn {
+    width: 100%; margin-top: 14px;
+    background: var(--blue); color: white;
+    border: none; border-radius: 12px; padding: 14px;
+    font-size: 16px; font-weight: 600; cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .log-btn:active { opacity: 0.8; }
+  .log-btn.logged { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); }
+
+  /* ── WEEK STRIP ── */
+  .week-strip { display: flex; gap: 6px; padding: 12px 16px 0; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .week-strip::-webkit-scrollbar { display: none; }
+  .day-pill {
+    flex-shrink: 0; display: flex; flex-direction: column; align-items: center;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 8px 10px; gap: 4px; cursor: pointer;
+    min-width: 44px; transition: border-color 0.15s;
+  }
+  .day-pill.today { border-color: var(--blue); }
+  .day-pill.logged { border-color: var(--green); }
+  .day-pill .dp-day { font-size: 10px; color: var(--muted); font-weight: 500; }
+  .day-pill .dp-num { font-size: 15px; font-weight: 700; }
+  .day-pill.today .dp-num { color: var(--blue); }
+  .day-pill .dp-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+
+  /* ── SCHEDULE PAGE ── */
+  .week-section-header {
+    padding: 18px 16px 8px;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.8px;
+    color: var(--muted); text-transform: uppercase;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .schedule-row {
+    margin: 0 16px 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 13px 14px;
+    display: flex; align-items: center; gap: 12px;
+    cursor: pointer; transition: border-color 0.15s;
+  }
+  .schedule-row:active { border-color: var(--blue); }
+  .schedule-row.is-today { border-color: var(--blue); }
+  .schedule-row.is-logged { border-color: var(--green); }
+  .sched-date { min-width: 40px; text-align: center; }
+  .sched-date .sd-day { font-size: 10px; color: var(--muted); }
+  .sched-date .sd-num { font-size: 18px; font-weight: 700; }
+  .sched-info { flex: 1; }
+  .sched-name { font-size: 14px; font-weight: 600; }
+  .sched-detail { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .sched-type { font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 8px; }
+  .type-tread   { background: rgba(59,130,246,0.2);  color: #93c5fd; }
+  .type-bike    { background: rgba(34,197,94,0.2);   color: #86efac; }
+  .type-strength{ background: rgba(245,158,11,0.2);  color: #fcd34d; }
+  .type-mountain{ background: rgba(239,68,68,0.2);   color: #fca5a5; }
+  .type-rest    { background: rgba(71,85,105,0.2);   color: #94a3b8; }
+
+  /* ── LOG MODAL ── */
+  #modal-overlay {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,0.75); backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  #modal-overlay.open { display: flex; align-items: flex-end; }
+  #modal {
+    background: var(--surface); border-radius: 24px 24px 0 0;
+    border-top: 1px solid var(--border);
+    width: 100%; max-height: 88vh;
+    display: flex; flex-direction: column;
+    padding-bottom: var(--safe-bot);
+  }
+  .modal-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 12px auto 0; }
+  .modal-header { padding: 12px 20px 14px; border-bottom: 1px solid var(--border); }
+  .modal-header h2 { font-size: 18px; font-weight: 700; }
+  .modal-header p  { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .modal-body { flex: 1; overflow-y: auto; padding: 16px 20px; -webkit-overflow-scrolling: touch; }
+  .modal-footer { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; gap: 10px; }
+
+  /* ── FORM FIELDS ── */
+  .field-group { margin-bottom: 20px; }
+  .field-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+  .field-row { display: grid; gap: 10px; }
+  .field-row.cols-2 { grid-template-columns: 1fr 1fr; }
+  .field-row.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field span { font-size: 12px; color: var(--faint); }
+  input[type=text], input[type=number], textarea, select {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 11px 13px; color: var(--text);
+    font-size: 15px; font-family: inherit; width: 100%;
+    -webkit-appearance: none; appearance: none;
+  }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--blue); }
+  textarea { resize: none; height: 72px; line-height: 1.5; }
+  select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2394a3b8' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
+
+  /* ── STRENGTH TABLE ── */
+  .exercise-block { margin-bottom: 18px; }
+  .ex-name { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .ex-prescribed { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .set-row { display: grid; grid-template-columns: 32px 1fr 1fr; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .set-num { font-size: 12px; color: var(--faint); text-align: center; font-weight: 600; }
+
+  /* ── PROGRESS PAGE ── */
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 16px 0; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+  .stat-val { font-size: 28px; font-weight: 700; line-height: 1; }
+  .stat-lbl { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .progress-bar-wrap { margin: 12px 16px 0; }
+  .pb-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .pb-track { height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+  .pb-fill { height: 100%; border-radius: 4px; background: var(--blue); transition: width 0.5s ease; }
+
+  .history-row {
+    margin: 8px 16px 0;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px 14px;
+  }
+  .hr-top { display: flex; justify-content: space-between; align-items: center; }
+  .hr-name { font-size: 14px; font-weight: 600; }
+  .hr-date { font-size: 12px; color: var(--muted); }
+  .hr-detail { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* ── BUTTONS ── */
+  .btn { border: none; border-radius: 12px; padding: 13px; font-size: 15px; font-weight: 600; cursor: pointer; flex: 1; transition: opacity 0.15s; }
+  .btn:active { opacity: 0.8; }
+  .btn-primary { background: var(--blue); color: white; }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: var(--red-dim); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
+
+  /* ── EMPTY STATE ── */
+  .empty { text-align: center; padding: 48px 24px; color: var(--muted); }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty p { font-size: 14px; line-height: 1.6; }
+
+  /* ── MOUNTAIN CALLOUT ── */
+  .mountain-callout {
+    margin: 12px 16px 0;
+    background: linear-gradient(135deg, #7f1d1d 0%, #1a1d27 100%);
+    border: 1px solid rgba(239,68,68,0.4);
+    border-radius: var(--radius); padding: 16px;
+  }
+  .mc-label { font-size: 11px; font-weight: 600; color: #fca5a5; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; }
+  .mc-text { font-size: 14px; line-height: 1.6; }
+
+  /* ── COUNTDOWN ── */
+  .countdown-card {
+    margin: 12px 16px 0;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .cd-num { font-size: 36px; font-weight: 800; color: var(--blue); }
+  .cd-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .cd-summit { text-align: right; }
+  .cd-summit-date { font-size: 14px; font-weight: 600; }
+  .cd-summit-label { font-size: 12px; color: var(--muted); }
+
+  /* ── WEEK SELECTOR ── */
+  .week-nav { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 0; }
+  .week-nav-btn { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; width: 36px; height: 36px; color: var(--text); font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .week-nav-label { font-size: 15px; font-weight: 600; }
+
+  .divider { height: 1px; background: var(--border); margin: 8px 16px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- SCREEN AREA -->
+  <div id="screen">
+
+    <!-- TODAY PAGE -->
+    <div class="page active" id="page-today">
+      <div class="page-header">
+        <h1>Mt. Rainier 2026</h1>
+        <p id="header-date">Loading...</p>
+      </div>
+
+      <div class="countdown-card">
+        <div>
+          <div class="cd-num" id="days-to-summit">—</div>
+          <div class="cd-label">days to summit</div>
+        </div>
+        <div class="cd-summit">
+          <div class="cd-summit-date">July 6–10, 2026</div>
+          <div class="cd-summit-label">Emmons Glacier · IMG</div>
+        </div>
+      </div>
+
+      <div id="today-card"></div>
+      <div id="week-strip-wrap"></div>
+    </div>
+
+    <!-- SCHEDULE PAGE -->
+    <div class="page" id="page-schedule">
+      <div class="page-header">
+        <h1>Schedule</h1>
+        <p id="schedule-sub">14-week training plan</p>
+      </div>
+      <div class="week-nav">
+        <button class="week-nav-btn" onclick="changeWeek(-1)">‹</button>
+        <span class="week-nav-label" id="week-nav-label">Week 1</span>
+        <button class="week-nav-btn" onclick="changeWeek(1)">›</button>
+      </div>
+      <div id="schedule-list"></div>
+    </div>
+
+    <!-- LOG PAGE -->
+    <div class="page" id="page-log">
+      <div class="page-header">
+        <h1>Log Workout</h1>
+        <p>Tap today's session below to record it</p>
+      </div>
+      <div id="log-shortcuts"></div>
+    </div>
+
+    <!-- PROGRESS PAGE -->
+    <div class="page" id="page-progress">
+      <div class="page-header">
+        <h1>Progress</h1>
+        <p>Your training stats</p>
+      </div>
+      <div id="progress-content"></div>
+    </div>
+
+  </div><!-- /screen -->
+
+  <!-- BOTTOM NAV -->
+  <nav id="nav">
+    <button class="nav-btn active" data-page="today" onclick="showPage('today',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      Today
+    </button>
+    <button class="nav-btn" data-page="schedule" onclick="showPage('schedule',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      Schedule
+    </button>
+    <button class="nav-btn" data-page="log" onclick="showPage('log',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      Log
+    </button>
+    <button class="nav-btn" data-page="progress" onclick="showPage('progress',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Progress
+    </button>
+  </nav>
+</div>
+
+<!-- LOG MODAL -->
+<div id="modal-overlay" onclick="closeModal(event)">
+  <div id="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <h2 id="modal-title">Log Workout</h2>
+      <p id="modal-subtitle"></p>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveLog()">Save Workout</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── TRAINING DATA ─────────────────────────────────────────────────────────────
+
+const PLAN_START = new Date(2026, 2, 30); // Mar 30 2026
+const SUMMIT_DATE = new Date(2026, 6, 6);  // Jul 6 2026
+const PC_WEEKS = new Set([5, 9, 12]);
+const REC_WEEKS = new Set([3, 8]);
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DAYS   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+function getPhase(w) { return w<=3?1:w<=9?2:w<=12?3:4; }
+function phaseColor(w) { return ['','phase-1','phase-2','phase-3','phase-4'][getPhase(w)]; }
+function phaseLabel(w) {
+  return ['','Aerobic Base','Volume Build','Peak Load','Taper'][getPhase(w)];
+}
+
+function getWeekNum(date) {
+  const d = new Date(date); d.setHours(0,0,0,0);
+  const s = new Date(PLAN_START); s.setHours(0,0,0,0);
+  const diff = (d - s) / 86400000;
+  if (diff < 0 || diff >= 98) return null;
+  return Math.floor(diff / 7) + 1;
+}
+
+function getMonday(weekNum) {
+  const d = new Date(PLAN_START);
+  d.setDate(d.getDate() + (weekNum-1)*7);
+  return d;
+}
+
+const LOWER_A = [
+  {name:'Back Squat',           prescribed:'4 × 6–8 reps'},
+  {name:'Bulgarian Split Squat',prescribed:'3 × 10 each leg'},
+  {name:'Step-Ups (weighted)',  prescribed:'4 × 12 each leg'},
+  {name:'Romanian Deadlift',    prescribed:'3 × 10 reps'},
+  {name:'Calf Raises (single)', prescribed:'3 × 15 each leg'},
+  {name:'Dead Bug',             prescribed:'3 × 10 each side'},
+];
+const LOWER_B = [
+  {name:'Trap Bar / KB Deadlift',prescribed:'4 × 6–8 reps'},
+  {name:'Reverse Lunge',        prescribed:'3 × 12 each leg'},
+  {name:'Lateral Step-Ups',     prescribed:'3 × 10 each leg'},
+  {name:'Glute Bridge',         prescribed:'3 × 15 reps'},
+  {name:'Tibialis Raises',      prescribed:'3 × 20 reps'},
+  {name:'Pallof Press',         prescribed:'3 × 12 each side'},
+];
+const UPPER_CORE = [
+  {name:'Push Press',           prescribed:'4 × 8 reps'},
+  {name:'Bent-Over Row',        prescribed:'4 × 8 reps'},
+  {name:'Single-Arm DB Row',    prescribed:'3 × 12 each'},
+  {name:'Face Pulls',           prescribed:'3 × 15 reps'},
+  {name:'Farmer Carry',         prescribed:'3 × 40m'},
+  {name:'Plank / Side Plank',   prescribed:'3 × 45 sec'},
+  {name:'Ab Wheel Rollout',     prescribed:'3 × 10 reps'},
+];
+const LOADED_CARRY = [
+  {name:'Vest Tread Warm-up',   prescribed:'15 min, 10% incline'},
+  {name:'Goblet Squat',         prescribed:'3 × 15 reps'},
+  {name:'Step-Up with Vest',    prescribed:'4 × 15 each leg'},
+  {name:'Suitcase Carry',       prescribed:'3 × 30m each side'},
+  {name:'Overhead Carry',       prescribed:'3 × 20m'},
+  {name:'Bear Crawl',           prescribed:'3 × 20m'},
+  {name:'KB Swing',             prescribed:'4 × 20 reps'},
+];
+
+function getStrength(week, slot) {
+  if (slot === 'mon') return week % 2 === 1 ? {name:'Lower A', exercises:LOWER_A} : {name:'Lower B', exercises:LOWER_B};
+  return week % 2 === 1 ? {name:'Upper & Core', exercises:UPPER_CORE} : {name:'Loaded Carry', exercises:LOADED_CARRY};
+}
+
+function vestWeight(week) {
+  if (week <= 1) return 'No vest';
+  if (week === 2) return 'Vest 10 lbs';
+  if (week === 3) return 'Recovery — no vest';
+  if (week <= 5) return 'Vest 15–20 lbs';
+  if (week <= 7) return 'Vest 20–25 lbs';
+  if (week === 8) return 'Recovery — vest 15 lbs';
+  if (week <= 9) return 'Vest 25–30 lbs';
+  if (week <= 11) return 'Vest 28–30 lbs';
+  if (week === 12) return 'Ruck 40–45 lbs';
+  return 'Vest 15–20 lbs';
+}
+
+function treadDur(week, isLong) {
+  if (REC_WEEKS.has(week)) return isLong ? 45 : 40;
+  if (week >= 13) return isLong ? (week===13?60:35) : (week===13?50:30);
+  const main = [0,60,65,40,65,70,75,80,45,85,90,90,0,50,30][week] || 70;
+  const long = [0,75,90,45,90,100,100,110,45,110,110,120,0,60,35][week] || 90;
+  return isLong ? long : main;
+}
+
+function getDayData(week, dayOffset) {
+  const isPC  = PC_WEEKS.has(week);
+  const isRec = REC_WEEKS.has(week);
+  const isTap = getPhase(week) === 4;
+
+  // Friday–Sunday Park City
+  if (isPC && dayOffset === 4) return {type:'travel',  name:'Travel to Park City', detail:'20–30 min walk on arrival. 3+ liters water. Early bed.', typeClass:'type-rest'};
+  if (isPC && dayOffset === 5) {
+    const targets = {5:'2,000–2,500 ft gain · 20 lb ruck', 9:'2,500–3,000 ft gain · 30 lb ruck', 12:'3,500–4,500 ft gain · 40–45 lb ruck'};
+    return {type:'mountain', name:'Park City — Day 1', detail: targets[week] || '2,000+ ft gain', typeClass:'type-mountain'};
+  }
+  if (isPC && dayOffset === 6) {
+    const targets = {5:'1,500–2,000 ft on tired legs', 9:'2,500+ ft · most important session of plan', 12:'2,500–3,000 ft · pace everything'};
+    return {type:'mountain', name:'Park City — Day 2', detail: targets[week] || '2,000+ ft gain', typeClass:'type-mountain'};
+  }
+
+  switch(dayOffset) {
+    case 0: { // Monday
+      if (isRec) return {type:'strength', name:'Strength (light)', detail:'Same movements, reduce load 20%, 3 sets', typeClass:'type-strength', exercises:getStrength(week,'mon').exercises, strengthName:getStrength(week,'mon').name};
+      if (isTap) return {type:'strength', name:'Strength (tune-up)', detail:'30 min, light load', typeClass:'type-strength', exercises:getStrength(week,'mon').exercises, strengthName:getStrength(week,'mon').name};
+      const s = getStrength(week,'mon');
+      return {type:'strength', name:`Strength — ${s.name}`, detail:'Lower body focus', typeClass:'type-strength', exercises:s.exercises, strengthName:s.name};
+    }
+    case 1: { // Tuesday
+      const dur = treadDur(week, false);
+      const vest = vestWeight(week);
+      const z3 = week >= 6 && !isRec && !isTap ? ' + 20 min Zone 3 block' : '';
+      return {type:'tread', name:'Tread — Incline Hike', detail:`${dur} min · 10–12% incline · ${vest}${z3}`, typeClass:'type-tread'};
+    }
+    case 2: { // Wednesday
+      const dur = isRec||isTap ? 45 : week<=4?60:week<=8?75:90;
+      return {type:'bike', name:'Peloton Ride — Zone 2', detail:`${dur} min · steady state · conversational pace`, typeClass:'type-bike'};
+    }
+    case 3: { // Thursday
+      if (isRec || isTap) return {type:'rest', name:'Rest', detail:'Complete rest. Stretch, foam roll.', typeClass:'type-rest'};
+      const s = getStrength(week,'thu');
+      return {type:'strength', name:`Strength — ${s.name}`, detail:'Upper body & core focus', typeClass:'type-strength', exercises:s.exercises, strengthName:s.name};
+    }
+    case 4: { // Friday
+      if (isRec || isTap) return {type:'rest', name:'Rest', detail:'Full rest day.', typeClass:'type-rest'};
+      if (week >= 6) return {type:'tread', name:'Threshold Tread (optional)', detail:'40 min · one 20-min Zone 3 block · or rest', typeClass:'type-tread'};
+      return {type:'rest', name:'Rest', detail:'Full rest day.', typeClass:'type-rest'};
+    }
+    case 5: { // Saturday
+      const dur = treadDur(week, true);
+      const vest = vestWeight(week);
+      const combo = week >= 10 ? ' · vest + ruck combo option' : '';
+      if (isRec) return {type:'tread', name:'Easy Tread', detail:`${dur} min · easy · no vest`, typeClass:'type-tread'};
+      return {type:'tread', name:'Long Incline Hike ★', detail:`${dur} min · 12% incline · ${vest}${combo}`, typeClass:'type-tread'};
+    }
+    case 6: // Sunday
+      return {type:'rest', name:'Rest', detail:'Full rest. Eat well, sleep well.', typeClass:'type-rest'};
+    default:
+      return {type:'rest', name:'Rest', detail:'', typeClass:'type-rest'};
+  }
+}
+
+// ── STATE & STORAGE ───────────────────────────────────────────────────────────
+
+let logs = JSON.parse(localStorage.getItem('rainier_logs') || '{}');
+let currentScheduleWeek = 1;
+let activeModalDate = null;
+
+function saveLogs() { localStorage.setItem('rainier_logs', JSON.stringify(logs)); }
+
+function dateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+}
+
+function today() {
+  const d = new Date(); d.setHours(0,0,0,0); return d;
+}
+
+function daysUntilSummit() {
+  const t = today();
+  const diff = Math.ceil((SUMMIT_DATE - t) / 86400000);
+  return diff > 0 ? diff : 0;
+}
+
+// ── NAVIGATION ────────────────────────────────────────────────────────────────
+
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'today')    renderToday();
+  if (name === 'schedule') renderSchedule();
+  if (name === 'log')      renderLogShortcuts();
+  if (name === 'progress') renderProgress();
+}
+
+// ── TODAY PAGE ────────────────────────────────────────────────────────────────
+
+function renderToday() {
+  const t = today();
+  const week = getWeekNum(t);
+  const dayOfWeek = t.getDay(); // 0=Sun
+  const dayOffset = dayOfWeek === 0 ? 6 : dayOfWeek - 1; // Mon=0
+
+  // Header date
+  document.getElementById('header-date').textContent =
+    `${DAYS[t.getDay()]} ${MONTHS[t.getMonth()]} ${t.getDate()}, 2026`;
+
+  // Countdown
+  document.getElementById('days-to-summit').textContent = daysUntilSummit();
+
+  // Today card
+  const cardEl = document.getElementById('today-card');
+
+  if (!week) {
+    cardEl.innerHTML = `<div class="mountain-callout"><div class="mc-label">Summit Week</div><div class="mc-text">The Emmons Glacier awaits. You've done the work. Trust your training.</div></div>`;
+    document.getElementById('week-strip-wrap').innerHTML = '';
+    return;
+  }
+
+  const data = getDayData(week, dayOffset);
+  const key  = dateKey(t);
+  const isLogged = !!logs[key];
+
+  let metaChips = '';
+  if (data.type === 'tread' || data.type === 'mountain') {
+    metaChips = `<span class="meta-chip">Zone 2</span>`;
+    if (data.detail.includes('Zone 3')) metaChips += `<span class="meta-chip">+ Zone 3</span>`;
+  }
+  if (data.type === 'strength') {
+    metaChips = `<span class="meta-chip">${data.strengthName || 'Strength'}</span>`;
+  }
+
+  const phaseBadge = `<span class="phase-badge ${phaseColor(week)}">${phaseLabel(week)}</span>`;
+
+  cardEl.innerHTML = `
+    <div class="today-hero">
+      <div class="today-date">Week ${week} · ${phaseBadge}</div>
+      <div class="today-workout-name">${data.name}</div>
+      <div class="today-sub">${data.detail}</div>
+      <div class="today-meta">${metaChips}</div>
+      <button class="log-btn ${isLogged?'logged':''}" onclick="openModal('${key}',${week},${dayOffset})">
+        ${isLogged ? '✓ Logged — tap to edit' : 'Log This Workout'}
+      </button>
+    </div>`;
+
+  // Week strip
+  renderWeekStrip(week, t);
+}
+
+function renderWeekStrip(week, todayDate) {
+  const monday = getMonday(week);
+  let html = '<div class="week-strip">';
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const key = dateKey(d);
+    const isToday = d.getTime() === todayDate.getTime();
+    const isLogged = !!logs[key];
+    const dayData = getDayData(week, i);
+    html += `<div class="day-pill ${isToday?'today':''} ${isLogged?'logged':''}" onclick="openModal('${key}',${week},${i})">
+      <span class="dp-day">${DAYS[d.getDay()]}</span>
+      <span class="dp-num">${d.getDate()}</span>
+      ${isLogged ? '<span class="dp-dot"></span>' : `<span style="font-size:9px;color:var(--faint)">${dayData.type==='rest'?'—':'+'}</span>`}
+    </div>`;
+  }
+  html += '</div>';
+  document.getElementById('week-strip-wrap').innerHTML = html;
+}
+
+// ── SCHEDULE PAGE ─────────────────────────────────────────────────────────────
+
+function renderSchedule() {
+  currentScheduleWeek = getWeekNum(today()) || 1;
+  renderScheduleWeek();
+}
+
+function changeWeek(delta) {
+  const nw = currentScheduleWeek + delta;
+  if (nw < 1 || nw > 14) return;
+  currentScheduleWeek = nw;
+  renderScheduleWeek();
+}
+
+function renderScheduleWeek() {
+  const week = currentScheduleWeek;
+  const monday = getMonday(week);
+  const sunday = new Date(monday); sunday.setDate(monday.getDate()+6);
+  const todayDate = today();
+  const isPC  = PC_WEEKS.has(week);
+  const isRec = REC_WEEKS.has(week);
+
+  document.getElementById('week-nav-label').textContent = `Week ${week}`;
+
+  let flags = [];
+  if (isPC) flags.push('★ Park City');
+  if (isRec) flags.push('Recovery');
+  document.getElementById('schedule-sub').textContent =
+    `${MONTHS[monday.getMonth()]} ${monday.getDate()} – ${MONTHS[sunday.getMonth()]} ${sunday.getDate()}  ·  ${phaseLabel(week)}${flags.length?' · '+flags.join(' · '):''}`;
+
+  let html = '';
+
+  if (isPC) {
+    html += `<div class="mountain-callout" style="margin-top:12px">
+      <div class="mc-label">Park City Weekend — Week ${week}</div>
+      <div class="mc-text">Altitude training at 7,000–10,000 ft. ${week===5?'Trip 1: Altitude introduction':week===9?'Trip 2: Most important training weekend':' Trip 3: Dress rehearsal — full summit pack'}</div>
+    </div>`;
+  }
+
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday); d.setDate(monday.getDate()+i);
+    const key = dateKey(d);
+    const data = getDayData(week, i);
+    const isToday = d.getTime() === todayDate.getTime();
+    const isLogged = !!logs[key];
+    html += `<div class="schedule-row ${isToday?'is-today':''} ${isLogged?'is-logged':''}" onclick="openModal('${key}',${week},${i})">
+      <div class="sched-date">
+        <div class="sd-day">${DAYS[d.getDay()]}</div>
+        <div class="sd-num">${d.getDate()}</div>
+      </div>
+      <div class="sched-info">
+        <div class="sched-name">${data.name}</div>
+        <div class="sched-detail">${data.detail}</div>
+      </div>
+      <div>
+        <span class="sched-type ${data.typeClass}">${data.type.toUpperCase()}</span>
+        ${isLogged ? '<div style="font-size:11px;color:var(--green);margin-top:4px;text-align:right">✓ logged</div>' : ''}
+      </div>
+    </div>`;
+  }
+
+  document.getElementById('schedule-list').innerHTML = html;
+}
+
+// ── LOG SHORTCUTS ─────────────────────────────────────────────────────────────
+
+function renderLogShortcuts() {
+  const t = today();
+  const week = getWeekNum(t);
+  if (!week) {
+    document.getElementById('log-shortcuts').innerHTML = '<div class="empty"><div class="empty-icon">🏔</div><p>You\'re in summit week!<br>Go climb that mountain.</p></div>';
+    return;
+  }
+  const dayOffset = t.getDay() === 0 ? 6 : t.getDay() - 1;
+  const data = getDayData(week, dayOffset);
+  const key = dateKey(t);
+
+  document.getElementById('log-shortcuts').innerHTML = `
+    <div class="card">
+      <div class="card-title">Today — ${DAYS[t.getDay()]} ${MONTHS[t.getMonth()]} ${t.getDate()}</div>
+      <div style="font-size:16px;font-weight:600;margin-bottom:4px">${data.name}</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:14px">${data.detail}</div>
+      <button class="log-btn ${logs[key]?'logged':''}" onclick="openModal('${key}',${week},${dayOffset})">
+        ${logs[key] ? '✓ Logged — tap to edit' : 'Log This Workout'}
+      </button>
+    </div>
+    <div class="card" style="margin-top:8px">
+      <div class="card-title">Log a different day</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:10px">Tap any day in the Schedule tab to log it.</div>
+      <button class="btn btn-secondary" style="width:100%" onclick="showPage('schedule',document.querySelector('[data-page=schedule]'))">Open Schedule →</button>
+    </div>`;
+}
+
+// ── PROGRESS PAGE ─────────────────────────────────────────────────────────────
+
+function renderProgress() {
+  const t = today();
+  const week = getWeekNum(t) || 14;
+  const totalDays = 98;
+  const elapsed = Math.min(Math.floor((t - PLAN_START) / 86400000) + 1, totalDays);
+  const pct = Math.round((elapsed / totalDays) * 100);
+
+  const loggedCount = Object.keys(logs).length;
+  let totalMinutes = 0, totalVertical = 0;
+  Object.values(logs).forEach(l => {
+    if (l.duration) totalMinutes += parseInt(l.duration)||0;
+    if (l.vertical) totalVertical += parseInt(l.vertical)||0;
+    if (l.vert_gain) totalVertical += parseInt(l.vert_gain)||0;
+  });
+  const hours = Math.floor(totalMinutes/60);
+  const mins  = totalMinutes % 60;
+
+  let html = `
+  <div class="stat-grid">
+    <div class="stat-card">
+      <div class="stat-val" style="color:var(--blue)">${loggedCount}</div>
+      <div class="stat-lbl">workouts logged</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" style="color:var(--green)">${hours}h ${mins}m</div>
+      <div class="stat-lbl">total training time</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" style="color:var(--amber)">${totalVertical.toLocaleString()}</div>
+      <div class="stat-lbl">ft vertical gained</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" style="color:var(--red)">${daysUntilSummit()}</div>
+      <div class="stat-lbl">days to summit</div>
+    </div>
+  </div>
+
+  <div class="progress-bar-wrap">
+    <div class="pb-label"><span>Plan progress</span><span>${pct}%</span></div>
+    <div class="pb-track"><div class="pb-fill" style="width:${pct}%"></div></div>
+  </div>
+
+  <div class="divider" style="margin-top:16px"></div>
+  <div class="week-section-header">Recent Workouts</div>`;
+
+  const recentKeys = Object.keys(logs).sort().reverse().slice(0, 15);
+  if (recentKeys.length === 0) {
+    html += '<div class="empty"><div class="empty-icon">📋</div><p>No workouts logged yet.<br>Head to the Log tab to record your first session!</p></div>';
+  } else {
+    recentKeys.forEach(key => {
+      const log = logs[key];
+      const [y,m,d] = key.split('-').map(Number);
+      const date = new Date(y, m-1, d);
+      const wk = getWeekNum(date);
+      const off = date.getDay()===0?6:date.getDay()-1;
+      const data = wk ? getDayData(wk, off) : {name:'Workout'};
+      let detail = [];
+      if (log.duration) detail.push(`${log.duration} min`);
+      if (log.avg_hr) detail.push(`avg HR ${log.avg_hr}`);
+      if (log.vert_gain) detail.push(`${Number(log.vert_gain).toLocaleString()} ft gain`);
+      if (log.rpe) detail.push(`RPE ${log.rpe}/10`);
+      html += `<div class="history-row">
+        <div class="hr-top">
+          <span class="hr-name">${data.name}</span>
+          <span class="hr-date">${MONTHS[date.getMonth()]} ${date.getDate()}</span>
+        </div>
+        <div class="hr-detail">${detail.join(' · ') || log.notes || 'Completed'}</div>
+      </div>`;
+    });
+  }
+
+  document.getElementById('progress-content').innerHTML = html;
+}
+
+// ── LOG MODAL ─────────────────────────────────────────────────────────────────
+
+function openModal(key, week, dayOffset) {
+  activeModalDate = key;
+  const [y,m,d] = key.split('-').map(Number);
+  const date = new Date(y, m-1, d);
+  const data = getDayData(week, dayOffset);
+  const existing = logs[key] || {};
+
+  document.getElementById('modal-title').textContent = data.name;
+  document.getElementById('modal-subtitle').textContent =
+    `${DAYS[date.getDay()]} ${MONTHS[date.getMonth()]} ${date.getDate()} · Week ${week}`;
+
+  let body = '';
+
+  if (data.type === 'tread' || data.type === 'mountain') {
+    const isM = data.type === 'mountain';
+    body = `
+    <div class="field-group">
+      <div class="field-label">${isM ? 'Mountain Stats' : 'Session Stats'}</div>
+      <div class="field-row cols-2">
+        <div class="field"><span>Duration (min)</span><input type="number" id="f-duration" placeholder="90" value="${existing.duration||''}"></div>
+        <div class="field"><span>${isM?'Ruck weight (lbs)':'Vest/ruck weight (lbs)'}</span><input type="number" id="f-weight" placeholder="${isM?'40':'30'}" value="${existing.weight||''}"></div>
+      </div>
+    </div>
+    ${isM ? `<div class="field-group">
+      <div class="field-label">Elevation & Distance</div>
+      <div class="field-row cols-2">
+        <div class="field"><span>Elevation gain (ft)</span><input type="number" id="f-vert_gain" placeholder="2500" value="${existing.vert_gain||''}"></div>
+        <div class="field"><span>Distance (miles)</span><input type="number" id="f-distance" placeholder="8" value="${existing.distance||''}"></div>
+      </div>
+    </div>` : `<div class="field-group">
+      <div class="field-label">Treadmill Settings</div>
+      <div class="field-row cols-2">
+        <div class="field"><span>Incline (%)</span><input type="number" id="f-incline" placeholder="12" value="${existing.incline||''}"></div>
+        <div class="field"><span>Speed (mph)</span><input type="number" id="f-speed" placeholder="3.0" value="${existing.speed||''}"></div>
+      </div>
+    </div>`}
+    <div class="field-group">
+      <div class="field-label">Heart Rate</div>
+      <div class="field-row cols-2">
+        <div class="field"><span>Avg HR (bpm)</span><input type="number" id="f-avg_hr" placeholder="135" value="${existing.avg_hr||''}"></div>
+        <div class="field"><span>Max HR (bpm)</span><input type="number" id="f-max_hr" placeholder="155" value="${existing.max_hr||''}"></div>
+      </div>
+    </div>
+    <div class="field-group">
+      <div class="field-label">Effort & Notes</div>
+      <div class="field-row cols-2" style="margin-bottom:10px">
+        <div class="field"><span>RPE (1–10)</span><input type="number" id="f-rpe" placeholder="7" min="1" max="10" value="${existing.rpe||''}"></div>
+        <div class="field"><span>Zone 2 feel?</span>
+          <select id="f-zone2"><option value="">—</option><option ${existing.zone2==='yes'?'selected':''}>yes</option><option ${existing.zone2==='no'?'selected':''}>no</option></select>
+        </div>
+      </div>
+      <textarea id="f-notes" placeholder="How did it feel? Anything notable…">${existing.notes||''}</textarea>
+    </div>`;
+
+  } else if (data.type === 'bike') {
+    body = `
+    <div class="field-group">
+      <div class="field-label">Ride Stats</div>
+      <div class="field-row cols-2">
+        <div class="field"><span>Duration (min)</span><input type="number" id="f-duration" placeholder="75" value="${existing.duration||''}"></div>
+        <div class="field"><span>Output (watts)</span><input type="number" id="f-output" placeholder="180" value="${existing.output||''}"></div>
+      </div>
+      <div class="field-row cols-2" style="margin-top:10px">
+        <div class="field"><span>Avg HR (bpm)</span><input type="number" id="f-avg_hr" placeholder="130" value="${existing.avg_hr||''}"></div>
+        <div class="field"><span>Avg cadence</span><input type="number" id="f-cadence" placeholder="85" value="${existing.cadence||''}"></div>
+      </div>
+    </div>
+    <div class="field-group">
+      <div class="field-label">Effort</div>
+      <div class="field-row cols-2" style="margin-bottom:10px">
+        <div class="field"><span>RPE (1–10)</span><input type="number" id="f-rpe" placeholder="5" min="1" max="10" value="${existing.rpe||''}"></div>
+        <div class="field"><span>Zone 2 feel?</span>
+          <select id="f-zone2"><option value="">—</option><option ${existing.zone2==='yes'?'selected':''}>yes</option><option ${existing.zone2==='no'?'selected':''}>no</option></select>
+        </div>
+      </div>
+      <textarea id="f-notes" placeholder="Notes…">${existing.notes||''}</textarea>
+    </div>`;
+
+  } else if (data.type === 'strength' || data.type === 'recovery' || data.type === 'taper_strength') {
+    const exercises = data.exercises || LOWER_A;
+    body = `
+    <div class="field-group">
+      <div class="field-label">Session Overview</div>
+      <div class="field-row cols-2">
+        <div class="field"><span>Total time (min)</span><input type="number" id="f-duration" placeholder="50" value="${existing.duration||''}"></div>
+        <div class="field"><span>Overall RPE (1–10)</span><input type="number" id="f-rpe" placeholder="7" min="1" max="10" value="${existing.rpe||''}"></div>
+      </div>
+    </div>
+    <div class="field-group">
+      <div class="field-label">Exercise Log</div>`;
+
+    exercises.forEach((ex, i) => {
+      const savedSets = existing[`ex_${i}`] || ['','','',''];
+      body += `<div class="exercise-block">
+        <div class="ex-name">${ex.name}</div>
+        <div class="ex-prescribed">${ex.prescribed}</div>
+        <div class="field-row cols-2" style="margin-bottom:6px">`;
+      for (let s = 0; s < 4; s++) {
+        body += `<div class="field"><span>Set ${s+1} (lbs × reps)</span><input type="text" id="f-ex${i}_s${s}" placeholder="e.g. 135×8" value="${(savedSets[s]||'')}"></div>`;
+        if (s === 1) body += `</div><div class="field-row cols-2" style="margin-bottom:6px">`;
+      }
+      body += `</div></div>`;
+    });
+
+    body += `</div><div class="field-group">
+      <div class="field-label">Notes</div>
+      <textarea id="f-notes" placeholder="How did it feel? New PRs? Anything to remember…">${existing.notes||''}</textarea>
+    </div>`;
+
+  } else {
+    body = `<div class="field-group">
+      <div class="field-label">Rest Day Notes</div>
+      <textarea id="f-notes" placeholder="How are you feeling? Sleep quality? Body notes…">${existing.notes||''}</textarea>
+    </div>`;
+  }
+
+  // Delete button if already logged
+  if (existing && Object.keys(existing).length > 0) {
+    body += `<div style="margin-top:8px"><button class="btn btn-danger" style="width:100%" onclick="deleteLog()">Delete This Log</button></div>`;
+  }
+
+  document.getElementById('modal-body').innerHTML = body;
+  document.getElementById('modal-overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal(e) {
+  if (e && e.target !== document.getElementById('modal-overlay')) return;
+  document.getElementById('modal-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+  activeModalDate = null;
+}
+
+function saveLog() {
+  if (!activeModalDate) return;
+  const entry = {};
+  document.querySelectorAll('#modal-body input, #modal-body textarea, #modal-body select').forEach(el => {
+    const key = el.id.replace('f-','');
+    if (el.value.trim()) entry[key] = el.value.trim();
+  });
+  // Group exercise sets
+  const exKeys = Object.keys(entry).filter(k => k.match(/^ex\d+_s\d+$/));
+  const exGroups = {};
+  exKeys.forEach(k => {
+    const [,ei,,si] = k.match(/^ex(\d+)_s(\d+)$/) || [];
+    if (ei !== undefined) {
+      if (!exGroups[`ex_${ei}`]) exGroups[`ex_${ei}`] = ['','','',''];
+      exGroups[`ex_${ei}`][parseInt(si)] = entry[k];
+      delete entry[k];
+    }
+  });
+  Object.assign(entry, exGroups);
+  entry._logged_at = new Date().toISOString();
+  logs[activeModalDate] = entry;
+  saveLogs();
+  closeModal();
+  // Refresh current page
+  const activePage = document.querySelector('.nav-btn.active')?.dataset?.page;
+  if (activePage === 'today') renderToday();
+  if (activePage === 'schedule') renderScheduleWeek();
+  if (activePage === 'log') renderLogShortcuts();
+  if (activePage === 'progress') renderProgress();
+}
+
+function deleteLog() {
+  if (!activeModalDate) return;
+  delete logs[activeModalDate];
+  saveLogs();
+  closeModal();
+  const activePage = document.querySelector('.nav-btn.active')?.dataset?.page;
+  if (activePage === 'today') renderToday();
+  if (activePage === 'schedule') renderScheduleWeek();
+  if (activePage === 'log') renderLogShortcuts();
+  if (activePage === 'progress') renderProgress();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+renderToday();
+
+// Register service worker for offline
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
